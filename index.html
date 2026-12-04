@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ピッチデック構成ガイド</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .slide-active { @apply bg-indigo-600 text-white; }
+  textarea { resize: vertical; }
+  .progress-bar { transition: width 0.3s ease; }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<div class="max-w-6xl mx-auto px-4 py-6">
+  <!-- Header -->
+  <div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">ピッチデック構成ガイド</h1>
+    <p class="text-gray-500 text-sm mt-1">スタートアップ向け 10スライド テンプレート</p>
+  </div>
+
+  <!-- Progress Bar -->
+  <div class="mb-6 bg-white rounded-xl shadow-sm p-4">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-sm font-medium text-gray-700">完成度</span>
+      <span class="text-sm font-semibold text-indigo-600" id="progress-label">0 / 10 スライド入力済み</span>
+    </div>
+    <div class="w-full bg-gray-200 rounded-full h-3">
+      <div id="progress-bar" class="bg-indigo-600 h-3 rounded-full progress-bar" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div class="flex gap-4">
+    <!-- Sidebar -->
+    <aside class="w-56 flex-shrink-0 hidden md:block">
+      <div class="bg-white rounded-xl shadow-sm overflow-hidden sticky top-4">
+        <div class="p-3 bg-indigo-50 border-b border-indigo-100">
+          <p class="text-xs font-semibold text-indigo-700 uppercase tracking-wide">スライド一覧</p>
+        </div>
+        <nav id="slide-nav" class="p-2 space-y-1"></nav>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0">
+      <div id="slide-container"></div>
+
+      <!-- Navigation Buttons -->
+      <div class="flex items-center justify-between mt-6">
+        <button id="btn-prev" onclick="navigate(-1)" class="px-5 py-2 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition" disabled>
+          ← 前へ
+        </button>
+        <span class="text-sm text-gray-400" id="slide-indicator">1 / 10</span>
+        <button id="btn-next" onclick="navigate(1)" class="px-5 py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition">
+          次へ →
+        </button>
+      </div>
+
+      <!-- Export Button -->
+      <div class="mt-6 bg-white rounded-xl shadow-sm p-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+        <div>
+          <p class="font-semibold text-gray-800">Markdownエクスポート</p>
+          <p class="text-xs text-gray-400">入力済みスライドをまとめてダウンロードします</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="copyMarkdown()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition">
+            クリップボードにコピー
+          </button>
+          <button onclick="downloadMarkdown()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
+            ダウンロード
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const SLIDES = [
+  {
+    id: 1,
+    icon: '🔥',
+    title: '問題（Problem）',
+    guide: '解決すべき課題を明確に定義します。顧客が日々直面している痛みや不便を具体的に描写してください。',
+    hints: ['「〇〇な人は毎月△△円を無駄にしている」', '現状の代替手段とその限界を示す', '課題の規模感（影響人数・コスト）を数値で示す'],
+    example: '例: 中小企業の経営者は毎月10時間以上を経費精算作業に費やしているが、既存ツールは複雑すぎて使われない。'
+  },
+  {
+    id: 2,
+    icon: '💡',
+    title: '解決策（Solution）',
+    guide: '自社プロダクト・サービスがどのように問題を解決するかを端的に説明します。',
+    hints: ['問題との対応関係を明確に', '技術的詳細より「何が変わるか」にフォーカス', '30秒で説明できるシンプルな言葉で'],
+    example: '例: 写真を撮るだけでAIが自動仕訳するスマホアプリ。経費精算を3分に短縮。'
+  },
+  {
+    id: 3,
+    icon: '📊',
+    title: '市場規模（Market）',
+    guide: 'TAM/SAM/SOMの3層で市場規模を示し、成長機会を証明します。',
+    hints: ['TAM: 全体市場（億〜兆円規模）', 'SAM: 自社がリーチできる市場', 'SOM: 現実的な初期獲得市場（3〜5年目標）'],
+    example: '例: TAM 2.5兆円（国内経費管理市場）→ SAM 500億円（中小企業向け）→ SOM 50億円（3年以内目標）'
+  },
+  {
+    id: 4,
+    icon: '🚀',
+    title: '製品・サービス（Product）',
+    guide: '実際のプロダクトのデモ・スクリーンショット・主要機能を紹介します。',
+    hints: ['「百聞は一見に如かず」—画面/実物を見せる', 'コアバリュープロポジションを3つ以内に絞る', '開発フェーズ（MVP/β/GA）を明示'],
+    example: '例: ①OCR自動読取 ②AIカテゴリ分類 ③会計ソフト連携。現在β版、月間アクティブ200社。'
+  },
+  {
+    id: 5,
+    icon: '💰',
+    title: 'ビジネスモデル（Business Model）',
+    guide: '誰からどのようにお金を稼ぐか、単価・LTV・CAC を含めて説明します。',
+    hints: ['収益構造（SaaS/取引手数料/ライセンス等）を明確に', 'ARPUとLTV、CAC比率（LTV/CAC > 3が目安）', '将来の収益多様化計画'],
+    example: '例: SaaS月額9,800円/社。LTV 約35万円・CAC 約3万円（LTV:CAC=11.7）。'
+  },
+  {
+    id: 6,
+    icon: '📈',
+    title: '牽引力（Traction）',
+    guide: '実績・ユーザー数・成長率などでプロダクトの市場検証を証明します。',
+    hints: ['MoM成長率（20%超が理想）', 'パイロット顧客の声（NPS/解約率）', 'Revenue/GMV/契約数の推移グラフ'],
+    example: '例: 導入企業数 50社→120社（MoM+20%・6ヶ月）。解約率0.8%。NPS 72。'
+  },
+  {
+    id: 7,
+    icon: '👥',
+    title: 'チーム（Team）',
+    guide: 'なぜこのチームがこの問題を解けるのかを経歴・実績で証明します。',
+    hints: ['「なぜあなたたちが勝てるのか」に答える', '業界経験・技術力・ドメイン知識を強調', '顧問・VCとの関係も記載'],
+    example: '例: CEO: 元freee PdM 8年・PMF経験2回。CTO: Google出身・機械学習特許3件。'
+  },
+  {
+    id: 8,
+    icon: '⚔️',
+    title: '競合優位性（Competition）',
+    guide: '競合マップと自社のポジショニング、参入障壁・差別化要因を示します。',
+    hints: ['X軸・Y軸のポジショニングマップ（2×2）', '「なぜコピーされないか」参入障壁を明記', 'Direct/Indirect競合を区別'],
+    example: '例: 既存ツールは「機能豊富だが導入コスト高」。自社は「スマホ完結×低価格」の空白象限を占有。'
+  },
+  {
+    id: 9,
+    icon: '📉',
+    title: '財務計画（Financials）',
+    guide: '3〜5年の収支予測・調達額の用途・マイルストーンを示します。',
+    hints: ['ARR成長予測（保守・基本・強気の3シナリオ）', '今回調達額と使途（採用◯%・マーケ◯%・開発◯%）', '黒字化タイムライン（いつBEPを迎えるか）'],
+    example: '例: 今回調達2億円→採用50%・マーケ30%・開発20%。24ヶ月後ARR 5億円・BEP到達。'
+  },
+  {
+    id: 10,
+    icon: '🎯',
+    title: 'CTA（Call to Action）',
+    guide: '投資家に何をしてほしいか、次のステップを明確に伝えます。',
+    hints: ['調達ラウンドと金額（シード/プレA/A）', '現在の条件（バリュエーション上限など）', '次のアクション（DD資料共有・ミーティング設定等）'],
+    example: '例: シリーズA 3億円調達中（バリュエーション15億円・クロージング60%）。ご関心あれば3営業日以内にTerm Sheetを。'
+  }
+];
+
+let currentSlide = 0;
+const LS_KEY = 'pitchdeck_v1';
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; }
+}
+
+function saveData() {
+  const data = {};
+  SLIDES.forEach((s, i) => {
+    const el = document.getElementById('ta-' + i);
+    if (el) data[i] = el.value;
+  });
+  localStorage.setItem(LS_KEY, JSON.stringify(data));
+  updateProgress();
+}
+
+function updateProgress() {
+  const data = loadData();
+  const filled = Object.values(data).filter(v => v && v.trim().length > 0).length;
+  const pct = Math.round((filled / 10) * 100);
+  const bar = document.getElementById('progress-bar');
+  const label = document.getElementById('progress-label');
+  if (bar) bar.style.width = pct + '%';
+  if (label) label.textContent = filled + ' / 10 スライド入力済み';
+  updateNavHighlight();
+}
+
+function renderSlides() {
+  const container = document.getElementById('slide-container');
+  const nav = document.getElementById('slide-nav');
+  const data = loadData();
+  container.innerHTML = '';
+  nav.innerHTML = '';
+
+  SLIDES.forEach((slide, idx) => {
+    // Nav item
+    const navBtn = document.createElement('button');
+    navBtn.id = 'nav-' + idx;
+    navBtn.className = 'w-full text-left px-3 py-2 rounded-lg text-sm transition flex items-center gap-2 ' + (idx === currentSlide ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-gray-100');
+    navBtn.setAttribute('aria-label', 'スライド ' + (idx+1) + ': ' + slide.title);
+    const navIcon = document.createElement('span');
+    navIcon.textContent = slide.icon;
+    const navText = document.createElement('span');
+    navText.className = 'truncate';
+    navText.textContent = (idx+1) + '. ' + slide.title;
+    navBtn.appendChild(navIcon);
+    navBtn.appendChild(navText);
+    navBtn.onclick = () => goToSlide(idx);
+    nav.appendChild(navBtn);
+
+    // Slide card
+    const card = document.createElement('div');
+    card.id = 'slide-' + idx;
+    card.className = 'bg-white rounded-xl shadow-sm p-6 ' + (idx !== currentSlide ? 'hidden' : '');
+
+    const hdr = document.createElement('div');
+    hdr.className = 'flex items-center gap-3 mb-4';
+
+    const iconEl = document.createElement('span');
+    iconEl.className = 'text-3xl';
+    iconEl.textContent = slide.icon;
+
+    const titleWrap = document.createElement('div');
+    const slideNum = document.createElement('p');
+    slideNum.className = 'text-xs text-indigo-500 font-semibold uppercase tracking-wide';
+    slideNum.textContent = 'スライド ' + slide.id + ' / 10';
+    const titleEl = document.createElement('h2');
+    titleEl.className = 'text-xl font-bold text-gray-900';
+    titleEl.textContent = slide.title;
+    titleWrap.appendChild(slideNum);
+    titleWrap.appendChild(titleEl);
+
+    hdr.appendChild(iconEl);
+    hdr.appendChild(titleWrap);
+    card.appendChild(hdr);
+
+    // Guide
+    const guideBox = document.createElement('div');
+    guideBox.className = 'bg-indigo-50 rounded-lg p-4 mb-4';
+    const guideTitle = document.createElement('p');
+    guideTitle.className = 'text-xs font-semibold text-indigo-700 mb-1 uppercase tracking-wide';
+    guideTitle.textContent = '書くべき内容';
+    const guideText = document.createElement('p');
+    guideText.className = 'text-sm text-indigo-900';
+    guideText.textContent = slide.guide;
+    guideBox.appendChild(guideTitle);
+    guideBox.appendChild(guideText);
+    card.appendChild(guideBox);
+
+    // Hints
+    const hintTitle = document.createElement('p');
+    hintTitle.className = 'text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wide';
+    hintTitle.textContent = 'ヒント';
+    card.appendChild(hintTitle);
+    const hintList = document.createElement('ul');
+    hintList.className = 'space-y-1 mb-4';
+    slide.hints.forEach(h => {
+      const li = document.createElement('li');
+      li.className = 'flex items-start gap-2 text-sm text-gray-600';
+      const dot = document.createElement('span');
+      dot.className = 'text-indigo-400 mt-0.5 flex-shrink-0';
+      dot.textContent = '•';
+      const txt = document.createElement('span');
+      txt.textContent = h;
+      li.appendChild(dot);
+      li.appendChild(txt);
+      hintList.appendChild(li);
+    });
+    card.appendChild(hintList);
+
+    // Example
+    const exBox = document.createElement('div');
+    exBox.className = 'bg-gray-50 rounded-lg p-3 mb-5 border border-gray-200';
+    const exText = document.createElement('p');
+    exText.className = 'text-xs text-gray-500 italic';
+    exText.textContent = slide.example;
+    exBox.appendChild(exText);
+    card.appendChild(exBox);
+
+    // Textarea label
+    const label = document.createElement('label');
+    label.htmlFor = 'ta-' + idx;
+    label.className = 'block text-sm font-semibold text-gray-700 mb-2';
+    label.textContent = 'あなたのスライド内容を入力';
+    card.appendChild(label);
+
+    // Textarea
+    const ta = document.createElement('textarea');
+    ta.id = 'ta-' + idx;
+    ta.className = 'w-full border border-gray-300 rounded-lg p-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 min-h-32';
+    ta.rows = 6;
+    ta.placeholder = 'ここに内容を入力してください...';
+    ta.value = data[idx] || '';
+    ta.oninput = saveData;
+    card.appendChild(ta);
+
+    container.appendChild(card);
+  });
+}
+
+function goToSlide(idx) {
+  document.getElementById('slide-' + currentSlide).classList.add('hidden');
+  currentSlide = idx;
+  document.getElementById('slide-' + currentSlide).classList.remove('hidden');
+  updateNavHighlight();
+  document.getElementById('btn-prev').disabled = currentSlide === 0;
+  document.getElementById('btn-next').disabled = currentSlide === SLIDES.length - 1;
+  document.getElementById('slide-indicator').textContent = (currentSlide + 1) + ' / 10';
+}
+
+function updateNavHighlight() {
+  SLIDES.forEach((_, idx) => {
+    const btn = document.getElementById('nav-' + idx);
+    if (!btn) return;
+    if (idx === currentSlide) {
+      btn.className = btn.className.replace('text-gray-600 hover:bg-gray-100', '').replace('bg-indigo-600 text-white', '') + ' bg-indigo-600 text-white';
+    } else {
+      btn.className = btn.className.replace('bg-indigo-600 text-white', '').replace('text-gray-600 hover:bg-gray-100', '') + ' text-gray-600 hover:bg-gray-100';
+    }
+  });
+}
+
+function navigate(dir) {
+  const next = currentSlide + dir;
+  if (next >= 0 && next < SLIDES.length) goToSlide(next);
+}
+
+function buildMarkdown() {
+  const data = loadData();
+  let md = '# ピッチデック\n\n';
+  SLIDES.forEach((slide, idx) => {
+    md += '## ' + slide.id + '. ' + slide.icon + ' ' + slide.title + '\n\n';
+    const content = data[idx] || '';
+    md += (content.trim() || '*（未入力）*') + '\n\n';
+    md += '---\n\n';
+  });
+  return md;
+}
+
+function copyMarkdown() {
+  const md = buildMarkdown();
+  navigator.clipboard.writeText(md).then(() => {
+    const btn = event.target;
+    const orig = btn.textContent;
+    btn.textContent = 'コピーしました！';
+    setTimeout(() => { btn.textContent = orig; }, 2000);
+  }).catch(() => {
+    alert('クリップボードへのコピーに失敗しました。ダウンロードをご利用ください。');
+  });
+}
+
+function downloadMarkdown() {
+  const md = buildMarkdown();
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'pitch-deck.md';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Init
+renderSlides();
+updateProgress();
+document.getElementById('btn-prev').disabled = true;
+document.getElementById('btn-next').disabled = false;
+</script>
+</body>
+</html>
